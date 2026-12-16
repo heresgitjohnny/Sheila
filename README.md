@@ -6,7 +6,7 @@ Sign in, tap a model, hold the button and ask. Your words scroll on the screen a
 
 ![Four device screens: typing a password, reading digits for the voice check, choosing a model, and starting a conversation](docs/screens.png)
 
-> **Status: early.** The password and authenticator steps have worked on live AWS. The firmware and the full conversation have been tested in simulation, but not yet confirmed on a real board.
+> **Status: early.** The password and authenticator steps have worked on live AWS. The firmware and the full conversation have been tested in on a real board so everything works end to end.
 
 ## How it works
 
