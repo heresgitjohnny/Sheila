@@ -1,0 +1,5 @@
+-r ../services/agent/requirements.txt
+-r ../services/speaker/requirements.txt
+httpx
+moto[dynamodb,s3]
+pytest

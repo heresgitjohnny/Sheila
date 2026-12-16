@@ -1,0 +1,13 @@
+{
+  "app": "npx ts-node --prefer-ts-exts bin/app.ts",
+  "context": {
+    "region": "ap-southeast-2",
+    "allowGlobalModels": true,
+    "fullSignInDays": 30,
+    "voiceThreshold": 0.55,
+    "pollyVoice": "Olivia",
+    "@aws-cdk/aws-iam:minimizePolicies": true,
+    "@aws-cdk/core:checkSecretUsage": true,
+    "@aws-cdk/aws-s3:createDefaultLoggingPolicy": true
+  }
+}

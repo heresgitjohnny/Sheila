@@ -1,0 +1,44 @@
+[
+  {
+    "key": "claude-haiku",
+    "vendor": "Anthropic",
+    "name": "Claude Haiku 5.5",
+    "modelId": "au.anthropic.claude-haiku-5-5",
+    "routing": "AU",
+    "logo": "anthropic.png",
+    "requestFields": { "thinking": { "type": "adaptive" }, "output_config": { "effort": "low" } }
+  },
+  {
+    "key": "claude-sonnet",
+    "vendor": "Anthropic",
+    "name": "Claude Sonnet 5.5",
+    "modelId": "au.anthropic.claude-sonnet-5-5",
+    "routing": "AU",
+    "logo": "anthropic.png",
+    "requestFields": { "thinking": { "type": "adaptive" }, "output_config": { "effort": "low" } }
+  },
+  {
+    "key": "mistral-large",
+    "vendor": "Mistral AI",
+    "name": "Mistral Large 3",
+    "modelId": "mistral.mistral-large-3-675b-instruct",
+    "routing": "AU",
+    "logo": "mistral.png"
+  },
+  {
+    "key": "nova-lite",
+    "vendor": "Amazon",
+    "name": "Nova 2 Lite",
+    "modelId": "global.amazon.nova-2-lite-v1:0",
+    "routing": "Global",
+    "logo": "amazon.png"
+  },
+  {
+    "key": "gpt-luna",
+    "vendor": "OpenAI",
+    "name": "GPT-5.6 Luna",
+    "modelId": "global.openai.gpt-5.6-luna",
+    "routing": "Global",
+    "logo": "openai.png"
+  }
+]

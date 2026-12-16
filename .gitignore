@@ -1,0 +1,15 @@
+# Details of your own deployment
+outputs.json
+.env
+.env.*
+*.pem
+*.wav
+
+# Build output and local tools
+node_modules/
+cdk.out/
+build/
+__pycache__/
+.pytest_cache/
+.venv/
+.DS_Store

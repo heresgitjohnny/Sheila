@@ -1,0 +1,6 @@
+boto3>=1.45
+certifi
+pycognito==2024.5.1
+qrcode>=8
+sounddevice>=0.5
+websockets>=17

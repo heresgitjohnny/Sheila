@@ -1,0 +1,5 @@
+amazon-transcribe==0.6.4
+boto3==1.45.1
+starlette==1.10.0
+uvicorn==0.58.0
+websockets==17.4

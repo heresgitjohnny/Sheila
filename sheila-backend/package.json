@@ -1,0 +1,19 @@
+{
+  "name": "sheila-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AWS backend for the Sheila voice assistant",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "synth": "cdk synth --quiet",
+    "deploy": "cdk deploy --outputs-file outputs.json",
+    "test": "python3 -m pytest -q tests"
+  },
+  "dependencies": { "aws-cdk-lib": "^2.279.0", "constructs": "^10.8.1" },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "aws-cdk": "^2.1151.0",
+    "ts-node": "^10.9.2",
+    "typescript": "~5.9.3"
+  }
+}
