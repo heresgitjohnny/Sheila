@@ -4,7 +4,7 @@ A push-to-talk voice assistant for a small desk device, with your choice of AI m
 
 Sign in, tap a model, hold the button and ask. Your words scroll on the screen as you speak, and Sheila answers aloud. She runs on a [Waveshare ESP32-S3-Touch-LCD-3.49](https://docs.waveshare.com/ESP32-S3-Touch-LCD-3.49) and AWS.
 
-![Four device screens: typing a password, reading digits for the voice check, choosing a model, and starting a conversation](docs/screens.png)
+![Four device screens: typing a password, reading digits for the voice check, choosing a model, and Sheila on screen as she answers](docs/screens.png)
 
 > **Status: early.** The password and authenticator steps have worked on live AWS. The firmware and the full conversation have been tested in on a real board so everything works end to end.
 
@@ -15,6 +15,7 @@ Sign in, tap a model, hold the button and ask. Your words scroll on the screen a
 - **Known users only.** Sign-in takes a password, an authenticator code and a voice match, through Amazon Cognito.
 - **Several models, one menu.** Claude, Mistral, Amazon Nova and OpenAI models through Amazon Bedrock. Adding one is an edit to a list.
 - **She listens only when you press the button.** Press it while she's speaking to interrupt her.
+- **You can see her talk.** Sheila appears on screen while she's speaking, and her mouth moves with her voice.
 - **No AWS keys on the device.**
 
 [architecture.md](architecture.md) explains each part, the security design, where data goes and why it was built this way.

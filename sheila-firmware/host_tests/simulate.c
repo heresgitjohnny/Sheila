@@ -97,6 +97,7 @@ void mbedtls_platform_zeroize(void *p, size_t n) { memset(p, 0, n); }
 static volatile bool boot, pwr, finger, calibrated, sleeping, flipped;
 static volatile int finger_x, finger_y;
 void board_init(void) { }
+void board_hold_power(void) { note("hold power"); }
 bool board_button_pressed(board_button_t b) { return b == BUTTON_BOOT ? boot : pwr; }
 void board_backlight(bool on) { note("light %d", on); }
 void board_power_off(void) { note("power off"); }
@@ -202,6 +203,7 @@ void audio_play(const void *p, size_t n) { }
 void audio_play_stop(void) { playing = false; }
 void audio_play_allow(void) { }
 bool audio_playing(void) { return playing; }
+int audio_loudness(void) { return 0; }
 
 // --- the Sheila service -----------------------------------------------------------------------
 static session_callback_t server;
@@ -220,7 +222,7 @@ void session_close(void) { note("disconnect"); }
 
 // --- screens -----------------------------------------------------------------------------------
 static ui_callback_t tell;
-void ui_init(ui_callback_t cb) { tell = cb; }
+void ui_init(ui_callback_t cb, int (*loudness)(void)) { tell = cb; loudness(); }
 void ui_message(const char *t, const char *d, const char *b) { note("screen message: %s | %s | %s", t, d ? d : "", b ? b : ""); }
 void ui_target(int x, int y, const char *t) { note("screen target %d", x); }
 void ui_list(const char *t, const char *const *rows, int n, bool b) { note("screen list: %s (%d)", t, n); }
@@ -269,6 +271,7 @@ int main(void)
 {
     pwr = true;  // still held from switching on
     app_main();
+    expect("hold power");
 
     puts("first use");
     expect("screen target 40");
@@ -363,9 +366,28 @@ int main(void)
     say("{\"type\":\"answer_text\",\"text\":\"It\\u2019s Canberra.\"}");
     expect("sheila: It's Canberra.");
 
+    puts("she stays on screen between sentences, then leaves");
+    playing = false;
+    vTaskDelay(700);
+    playing = true;
+    never("state ");
+    playing = false;  // a long wait for the next sentence
+    expect("state thinking");
+    playing = true;
+    expect("state speaking");
+    say("{\"type\":\"turn_end\"}");
+    playing = false;
+    expect("state ready");
+    hold(&boot, 1000);
+    expect("state thinking");
+    say("{\"type\":\"question\",\"text\":\"And the population?\"}");
+    playing = true;
+    expect("state speaking");
+
     puts("interrupting her, by tapping PWR");
     hold(&pwr, 200);
     expect("mic on");
+    expect("state listening");
     assert(!playing);
     vTaskDelay(1500);
     hold(&pwr, 200);
@@ -430,9 +452,16 @@ int main(void)
     ui(UI_OK, 0, NULL);
     expect("screen typing: Your user name [john]");
 
-    puts("switching off");
-    hold(&pwr, 2600);
+    puts("switching off: power goes only once PWR is let go");
+    pwr = true;
+    vTaskDelay(2600);
+    expect("Turning off | Let go of the button.");
+    vTaskDelay(1500);
+    never("power off");
+    pwr = false;
+    expect("light 0");
     expect("power off");
+    expect("restart");
     puts("app: ok");
     return 0;
 }

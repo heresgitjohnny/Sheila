@@ -135,8 +135,25 @@ static void lcd_init(void)
     vTaskDelay(pdMS_TO_TICKS(100));
 }
 
+// On battery, pressing PWR powers the board through the button itself. Setting expander pin 6
+// (SYS_EN) keeps the power on after the button is let go, so this runs before anything slow.
+void board_hold_power(void)
+{
+    if (expander) return;
+    ESP_ERROR_CHECK(i2c_new_master_bus(&(i2c_master_bus_config_t){
+        .i2c_port = I2C_NUM_0, .sda_io_num = PIN_SDA, .scl_io_num = PIN_SCL,
+        .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7, .flags.enable_internal_pullup = true,
+    }, &i2c));
+    ESP_ERROR_CHECK(i2c_master_bus_add_device(i2c, &(i2c_device_config_t){
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = EXPANDER_ADDR, .scl_speed_hz = 400000,
+    }, &expander));
+    if (expander_write(EXPANDER_OUTPUT, EX_ON) != ESP_OK || expander_write(EXPANDER_CONFIG, (uint8_t)~EX_ON) != ESP_OK)
+        ESP_LOGE(TAG, "I/O expander not answering");
+}
+
 void board_init(void)
 {
+    board_hold_power();
     gpio_config(&(gpio_config_t){
         .pin_bit_mask = 1ULL << PIN_BOOT | 1ULL << PIN_PWR,
         .mode = GPIO_MODE_INPUT,
@@ -145,15 +162,6 @@ void board_init(void)
     pin_open_drain(PIN_LIGHT_V1);
     pin_open_drain(PIN_LIGHT_V2);
     pin_open_drain(PIN_LCD_RESET);
-
-    ESP_ERROR_CHECK(i2c_new_master_bus(&(i2c_master_bus_config_t){
-        .i2c_port = I2C_NUM_0, .sda_io_num = PIN_SDA, .scl_io_num = PIN_SCL,
-        .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7, .flags.enable_internal_pullup = true,
-    }, &i2c));
-    ESP_ERROR_CHECK(i2c_master_bus_add_device(i2c, &(i2c_device_config_t){
-        .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = EXPANDER_ADDR, .scl_speed_hz = 400000,
-    }, &expander));
-    if (expander_write(EXPANDER_OUTPUT, EX_ON) != ESP_OK) ESP_LOGE(TAG, "I/O expander not answering");
 
     ESP_ERROR_CHECK(i2c_new_master_bus(&(i2c_master_bus_config_t){
         .i2c_port = I2C_NUM_1, .sda_io_num = PIN_TOUCH_SDA, .scl_io_num = PIN_TOUCH_SCL,
@@ -180,9 +188,9 @@ void board_backlight(bool on)
 
 void board_power_off(void)
 {
+    // Held PWR also keeps the power on, so the caller waits for it to be let go first.
     expander_write(EXPANDER_OUTPUT, EX_ON & ~EX_POWER_HOLD);
-    vTaskDelay(pdMS_TO_TICKS(1000));
-    expander_write(EXPANDER_OUTPUT, EX_ON);
+    vTaskDelay(pdMS_TO_TICKS(500));
 }
 
 void board_lcd_draw(const uint16_t *frame, bool flip)

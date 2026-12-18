@@ -16,3 +16,4 @@ void audio_play(const void *pcm, size_t size);  // waits if over a minute is que
 void audio_play_stop(void);                     // silence now, and ignore audio until allowed again
 void audio_play_allow(void);
 bool audio_playing(void);
+int audio_loudness(void);                       // of what is coming out of the speaker right now

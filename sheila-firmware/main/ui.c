@@ -1,7 +1,9 @@
 #include "ui.h"
 #include <stdio.h>
 #include <string.h>
+#include "face.h"
 #include "lvgl.h"
+#include "sheila_art.h"
 
 #define W 640
 #define H 172
@@ -20,6 +22,9 @@
 static ui_callback_t callback;
 static lv_obj_t *talk, *talk_mic, *talk_icon, *talk_text;      // chat and digits screens
 static lv_obj_t *transcript, *you, *answer;            // chat screen
+static lv_obj_t *sheila, *mouth, *eyes, *hand;         // chat screen, while she talks
+static face_t face;
+static int (*loudness)(void);
 static lv_obj_t *entry;                                // typing screen
 static lv_obj_t *tile_art[LOGOS];                      // models screen
 static lv_image_dsc_t logos[LOGOS];                    // kept between visits to the models screen
@@ -52,6 +57,7 @@ static void on_talk(lv_event_t *e)
 static lv_obj_t *new_screen(void)
 {
     talk = talk_mic = talk_icon = talk_text = transcript = you = answer = entry = NULL;
+    sheila = mouth = eyes = hand = NULL;
     memset(tile_art, 0, sizeof tile_art);
     lv_obj_t *screen = lv_obj_create(NULL);
     lv_obj_set_style_bg_color(screen, BACKGROUND, 0);
@@ -92,7 +98,16 @@ static lv_obj_t *button(lv_obj_t *parent, const char *text, bool strong, ui_even
     return b;
 }
 
-void ui_init(ui_callback_t cb) { callback = cb; }
+static void animate(lv_timer_t *timer);
+
+void ui_init(ui_callback_t cb, int (*get_loudness)(void))
+{
+    callback = cb;
+    loudness = get_loudness;
+    lv_lock();
+    lv_timer_create(animate, 40, NULL);
+    lv_unlock();
+}
 
 // --- messages, calibration, lists and typing ------------------------------------
 
@@ -310,6 +325,45 @@ static void add_talk_button(lv_obj_t *s)
     talk_text = label(talk, "", &lv_font_montserrat_18, DARK);
 }
 
+static lv_obj_t *picture(lv_obj_t *parent, const lv_image_dsc_t *image, int x, int y)
+{
+    lv_obj_t *p = lv_image_create(parent);
+    lv_image_set_src(p, image);
+    lv_obj_set_pos(p, x, y);
+    return p;
+}
+
+// Sheila covers the Talk button. Touches pass through her to it, so pressing her interrupts her.
+static void add_sheila(lv_obj_t *s)
+{
+    sheila = picture(s, &sheila_picture, W - SHEILA_SIZE, (H - SHEILA_SIZE) / 2);
+    hand = picture(sheila, &sheila_hand[0], SHEILA_HAND_X, SHEILA_HAND_Y);
+    eyes = picture(sheila, &sheila_eyes[0], SHEILA_EYES_X, SHEILA_EYES_Y);
+    mouth = picture(sheila, &sheila_mouth[0], SHEILA_MOUTH_X, SHEILA_MOUTH_Y);
+    lv_obj_t *pill = label(sheila, "Talk", &lv_font_montserrat_14, DARK);
+    lv_obj_set_style_bg_color(pill, WATTLE, 0);
+    lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_pad_hor(pill, 12, 0);
+    lv_obj_set_style_pad_ver(pill, 4, 0);
+    lv_obj_align(pill, LV_ALIGN_BOTTOM_RIGHT, -6, -6);
+    lv_obj_add_flag(sheila, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void show_face(void)
+{
+    // Setting the same picture again would still redraw it.
+    if (lv_image_get_src(mouth) != &sheila_mouth[face.mouth]) lv_image_set_src(mouth, &sheila_mouth[face.mouth]);
+    if (lv_image_get_src(eyes) != &sheila_eyes[face.eyes]) lv_image_set_src(eyes, &sheila_eyes[face.eyes]);
+    if (lv_image_get_src(hand) != &sheila_hand[face.hand]) lv_image_set_src(hand, &sheila_hand[face.hand]);
+}
+
+static void animate(lv_timer_t *timer)
+{
+    if (!sheila || lv_obj_has_flag(sheila, LV_OBJ_FLAG_HIDDEN)) return;
+    if (face_step(&face, lv_tick_get(), loudness())) show_face();
+}
+
 static void set_state(ui_state_t state)
 {
     static const struct { const char *icon, *text; } look[] = {
@@ -320,6 +374,14 @@ static void set_state(ui_state_t state)
         [UI_BUSY] = {LV_SYMBOL_REFRESH, "Checking"},
     };
     if (!talk) return;
+    if (sheila) {
+        if (state == UI_SPEAKING && lv_obj_has_flag(sheila, LV_OBJ_FLAG_HIDDEN)) {
+            face_start(&face, lv_tick_get());
+            show_face();
+        }
+        lv_obj_set_flag(sheila, LV_OBJ_FLAG_HIDDEN, state != UI_SPEAKING);
+        lv_obj_set_ext_click_area(talk, state == UI_SPEAKING ? 24 : 12);
+    }
     bool quiet = state == UI_THINKING || state == UI_SPEAKING || state == UI_BUSY;
     lv_color_t fill = state == UI_LISTENING ? RED : quiet ? PANEL : WATTLE;
     lv_color_t ink = state == UI_LISTENING ? INK : quiet ? INK : DARK;
@@ -466,7 +528,7 @@ void ui_chat(const ui_model_t *model, const char *greeting)
     lv_obj_t *name = label(s, model->name, &lv_font_montserrat_14, QUIET);
     lv_obj_set_pos(name, 70, 4);
 
-    transcript = box(s, 410, H - 26);
+    transcript = box(s, 396, H - 26);
     lv_obj_set_pos(transcript, 70, 24);
     lv_obj_add_flag(transcript, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(transcript, LV_DIR_VER);
@@ -474,14 +536,15 @@ void ui_chat(const ui_model_t *model, const char *greeting)
     lv_obj_set_style_pad_row(transcript, 6, 0);
     lv_obj_set_style_pad_bottom(transcript, 8, 0);
     you = label(transcript, "", &lv_font_montserrat_18, WATTLE);
-    lv_obj_set_width(you, 400);
+    lv_obj_set_width(you, 388);
     lv_obj_add_flag(you, LV_OBJ_FLAG_HIDDEN);
     answer = label(transcript, greeting, &lv_font_montserrat_18, INK);
-    lv_obj_set_width(answer, 400);
+    lv_obj_set_width(answer, 388);
     answer_length = 0;
     answer_buffer[0] = 0;
 
     add_talk_button(s);
+    add_sheila(s);
     set_state(UI_READY);
     show(s);
     lv_unlock();

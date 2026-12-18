@@ -31,7 +31,7 @@ typedef struct {
 
 typedef void (*ui_callback_t)(const ui_event_t *event);
 
-void ui_init(ui_callback_t callback);
+void ui_init(ui_callback_t callback, int (*loudness)(void));  // loudness: of Sheila's voice, to move her mouth
 void ui_message(const char *title, const char *detail, const char *button);  // detail and button can be NULL
 void ui_target(int x, int y, const char *text);  // a spot to tap, for calibration
 void ui_list(const char *title, const char *const *rows, int count, bool back);

@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include "face.h"
 #include "srp.h"
 #include "talk.h"
 #include "text.h"
@@ -43,6 +44,32 @@ static void test_text(void)
     assert(!strcmp(small, "ab"));
 }
 
+static void test_face(void)
+{
+    int16_t tone[320], loudest[2] = {-32768, 32767};
+    for (int i = 0; i < 320; i++) tone[i] = i % 2 ? 3000 : -3000;
+    assert(face_loudness(tone, 320) == 3000 && face_loudness(tone, 0) == 0 && face_loudness(loudest, 2) == 32767);
+
+    for (uint32_t start = 5000; ; start = UINT32_MAX - 3000) {  // the second time, the clock wraps around
+        face_t f;
+        int mouths[5] = {0}, blinks = 0, changes = 0;
+        face_start(&f, start);
+        for (int ms = 0; ms < 20000; ms += 40) {  // syllables, with a pause every 2 seconds
+            bool pause = ms % 2000 > 1600;
+            int was = f.eyes;
+            changes += face_step(&f, start + ms, pause ? 0 : 400 + (ms / 80 % 4) * 1200);
+            assert(f.mouth >= 0 && f.mouth < 5 && f.eyes >= 0 && f.eyes < 2 && f.hand >= 0 && f.hand < 4);
+            if (ms % 2000 > 1800) assert(f.mouth == 0);  // closed in silence
+            if (ms > 1700) assert(f.hand == 0);          // one wave only
+            mouths[f.mouth]++;
+            blinks += f.eyes && !was;
+        }
+        for (int i = 0; i < 5; i++) assert(mouths[i] > 5);
+        assert(blinks >= 3 && blinks <= 10 && changes > 100);
+        if (start != 5000) break;
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && !strcmp(argv[1], "wav")) {  // writes a one-second WAV
@@ -65,5 +92,6 @@ int main(int argc, char **argv)
     }
     test_talk();
     test_text();
-    puts("talk and text: ok");
+    test_face();
+    puts("talk, text and face: ok");
 }

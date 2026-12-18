@@ -8,7 +8,7 @@ mkdir -p "$out"
 mbedtls=$IDF_PATH/components/mbedtls/mbedtls
 cjson=$IDF_PATH/components/json/cJSON
 gcc -O2 -w -fsanitize=address,undefined -I../main -I$mbedtls/include test_logic.c \
-    ../main/srp.c ../main/talk.c ../main/text.c $mbedtls/library/*.c -o "$out/logic"
+    ../main/face.c ../main/srp.c ../main/talk.c ../main/text.c $mbedtls/library/*.c -o "$out/logic"
 "$out/logic"
 python3 test_srp.py "$out/logic"
 gcc -g -O1 -Wall -Wno-unused-function -Wno-format-truncation -fsanitize=address,undefined -include shim/shim.h -Ishim -I../main \
