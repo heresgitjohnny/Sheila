@@ -1,4 +1,4 @@
-# Sheila firmware
+# Sheila firmware 2.0.1
 
 For the Waveshare ESP32-S3-Touch-LCD-3.49. The same firmware is written to work on V1 and V2 boards, so you don't need to know which you have.
 
@@ -9,9 +9,13 @@ For the Waveshare ESP32-S3-Touch-LCD-3.49. The same firmware is written to work 
 | Control | What it does |
 |---|---|
 | **BOOT button** or **Talk on the screen** | Hold it while you speak and let go when you're done. Or tap once to start and again to stop |
-| **PWR button** | Tap once to start talking and again to stop. Hold for 2 seconds to switch off (on USB power it restarts instead) |
+| **PWR button** | Tap once to start talking and again to stop. On battery, press it for about a second to switch on. Hold for 2 seconds to switch off: when the screen says so, let go, and the power goes (on USB power it restarts instead) |
 
 Sheila only listens between those presses. Press while she's speaking to interrupt her.
+
+**Fixed in 2.0.1:** on battery, holding PWR to switch off restarted the board instead, and a quick press didn't always switch it on.
+
+**New in 2.0:** Sheila appears on the conversation screen whenever she talks. She waves, blinks, and moves her mouth with the sound of her voice. While she's there she covers the Talk button, so press her to interrupt.
 
 After 5 idle minutes the screen turns off and the connection closes. Press a button or touch the screen to wake her, and she'll check your voice again.
 
@@ -29,6 +33,10 @@ python flash.py ../sheila-backend/outputs.json
 On its first start, the firmware makes a security key inside the chip to encrypt your Wi-Fi password and sign-in. **This permanently uses one of the chip's six key slots.** You can still put any other firmware on the board later. `flash.py` asks before it goes ahead.
 
 If it can't find the board, put it in download mode: hold BOOT, press and release RESET, then release BOOT.
+
+### Updating from version 1
+
+Run the same `flash.py` command. Your Wi-Fi, sign-in and touch set-up are kept, and no second key slot is used, although it asks the question again. The backend doesn't change.
 
 ## First start
 
@@ -81,7 +89,9 @@ python -m esptool --chip esp32s3 erase-region 0x9000 0x6000
 
 ## Changing the firmware
 
-The source is in `main/`. `app.c` runs the whole journey and `board.c` has the pins.
+The source is in `main/`. `app.c` runs the whole journey, `board.c` has the pins and `face.c` moves Sheila's face.
+
+Her pictures come from `art/sheila.png`. `art/make_sheila.py` draws the mouth shapes, closed eyes and wave, and writes `main/sheila_art.c`. If you change the picture, update the positions at the top of that script.
 
 ```bash
 # with ESP-IDF 5.5 installed and active
@@ -90,6 +100,6 @@ mkdir -p mybuild && cp build/bootloader/bootloader.bin build/partition_table/par
 python flash.py ../sheila-backend/outputs.json --app mybuild
 ```
 
-`host_tests/run.sh` tests the sign-in maths, the screens and the full journey on a computer.
+`host_tests/run.sh` tests the sign-in maths, Sheila's face, the screens and the full journey on a computer.
 
 Third-party code in the build: ESP-IDF, `esp_websocket_client` and `esp_codec_dev` (Apache 2.0), and LVGL (MIT). `components/esp_codec_dev` is a trimmed copy of the one in Waveshare's examples for this board.

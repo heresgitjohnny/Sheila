@@ -7,6 +7,7 @@
 #include "esp_codec_dev_defaults.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "face.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/stream_buffer.h"
 #include "freertos/task.h"
@@ -18,10 +19,14 @@
 #define PIN_DIN  GPIO_NUM_6
 #define PIN_DOUT GPIO_NUM_45
 #define MIC_GAIN_DB 30
+#define PLAY_CHUNK  640  // 20 ms
+#define LAG         3    // chunks: sound waits about 90 ms in the driver, and a picture takes about 30 to show
 
 static const char *TAG = "audio";
 static esp_codec_dev_handle_t speaker, mics;
 static StreamBufferHandle_t captured, queued;
+static volatile int loudness[8];
+static volatile unsigned chunks;
 static volatile bool capturing, capture_idle = true, discard, writing;
 
 static void mic_task(void *arg)
@@ -41,14 +46,17 @@ static void mic_task(void *arg)
 
 static void play_task(void *arg)
 {
-    static uint8_t chunk[640];
+    static int16_t chunk[PLAY_CHUNK / 2];
     for (;;) {
         size_t n = xStreamBufferReceive(queued, chunk, sizeof chunk, pdMS_TO_TICKS(50));
         if (n == 0 || discard) {
             writing = false;
+            for (int i = 0; i < 8; i++) loudness[i] = 0;
             continue;
         }
         writing = true;
+        loudness[(chunks + 1) % 8] = face_loudness(chunk, n / 2);
+        chunks++;
         esp_codec_dev_write(speaker, chunk, n & ~1u);
     }
 }
@@ -162,3 +170,5 @@ void audio_play_allow(void)
 }
 
 bool audio_playing(void) { return writing || !xStreamBufferIsEmpty(queued); }
+
+int audio_loudness(void) { return loudness[(chunks - LAG) % 8]; }

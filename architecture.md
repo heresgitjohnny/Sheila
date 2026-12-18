@@ -207,4 +207,5 @@ AWS says that Bedrock [doesn't share prompts or answers with model providers](ht
 | Conversation | `sheila-backend/services/agent/session.py` |
 | Messages between device and service | `sheila-backend/PROTOCOL.md` |
 | Device journey | `sheila-firmware/main/app.c` |
+| Sheila's face while she talks | `sheila-firmware/main/face.c`, pictures from `sheila-firmware/art` |
 | Deploying and flashing | `sheila-backend/DEPLOYMENT.md`, `sheila-firmware/README.md` |

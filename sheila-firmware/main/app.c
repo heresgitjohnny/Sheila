@@ -75,7 +75,8 @@ static void on_server(cJSON *json, int status)
 
 // BOOT talks: hold it while speaking, or tap to start and tap to stop.
 // PWR does the same with a tap. Holding PWR for two seconds turns the board off,
-// or restarts it if it is on USB power.
+// or restarts it if it is on USB power. It goes off when PWR is let go, because on battery
+// the button itself keeps the power on while it is held.
 static void button_task(void *arg)
 {
     bool boot = false, pwr = false, armed = false, off = false;
@@ -100,11 +101,11 @@ static void button_task(void *arg)
         if (!p && !pwr) armed = true;  // ignore the press that switched the board on
         if (armed && pwr && !off && now_ms() - pwr_since > 2000) {
             off = true;
-            ui_message("Powering off", NULL, NULL);
-            vTaskDelay(pdMS_TO_TICKS(600));
+            ui_message("Turning off", "Let go of the button.", NULL);
+            while (board_button_pressed(BUTTON_PWR)) vTaskDelay(pdMS_TO_TICKS(20));
             board_backlight(false);
             board_power_off();
-            esp_restart();
+            esp_restart();  // still running, so it's on USB
         }
     }
 }
@@ -535,9 +536,9 @@ static void converse(const char *access)
     static char text[4096];
     int count = 0;
     screen_t screen = SCREEN_WAIT;
-    bool listening = false, server_busy = false, spoke = false;
+    bool listening = false, server_busy = false;
     ui_state_t shown = UI_READY;
-    int64_t listening_since = 0;
+    int64_t listening_since = 0, spoke_at = 0;
 
     drain_events();
     ui_message("G'day", "Waking Sheila up...", NULL);
@@ -617,6 +618,7 @@ static void converse(const char *access)
                 failed |= !session_send("audio_start", NULL);
                 listening = true;
                 listening_since = now_ms();
+                spoke_at = 0;
                 ui_chat_you("");
             } else if (action == TALK_STOP && listening) {
                 audio_mic_stop();
@@ -660,14 +662,16 @@ static void converse(const char *access)
                 talk = (talk_t){0};
                 shown = UI_READY;
                 server_busy = false;
+                spoke_at = 0;
                 screen = SCREEN_CHAT;
             }
         }
 
         if (screen == SCREEN_CHAT) {
-            spoke = audio_playing();
-            if (spoke) last_activity = now_ms();
-            ui_state_t state = listening ? UI_LISTENING : spoke ? UI_SPEAKING : server_busy ? UI_THINKING : UI_READY;
+            if (audio_playing()) last_activity = spoke_at = now_ms();
+            // Sheila stays on screen through the short gaps between sentences.
+            bool speaking = spoke_at && now_ms() - spoke_at < (server_busy ? 1500 : 300);
+            ui_state_t state = listening ? UI_LISTENING : speaking ? UI_SPEAKING : server_busy ? UI_THINKING : UI_READY;
             if (state != shown) ui_state(shown = state);
         }
         if (failed) {
@@ -702,11 +706,12 @@ static void app_task(void *arg)
 
 void app_main(void)
 {
+    board_hold_power();
     ESP_ERROR_CHECK(store_init());
     events = xQueueCreate(32, sizeof(event_t));
     board_init();
     display_init();
-    ui_init(on_ui);
+    ui_init(on_ui, audio_loudness);
     ui_message("G'day", NULL, NULL);
     clip = heap_caps_malloc(WAV_HEADER + CLIP_MAX, MALLOC_CAP_SPIRAM);
     ESP_ERROR_CHECK(events && clip ? ESP_OK : ESP_ERR_NO_MEM);

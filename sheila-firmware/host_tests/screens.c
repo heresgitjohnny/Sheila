@@ -12,6 +12,8 @@ static ui_event_t last;
 static int touch_x = -1, touch_y;
 static uint32_t tick(void) { return ms; }
 static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *p) { lv_display_flush_ready(d); }
+static int loud;
+static int loudness(void) { return loud; }
 static void on_event(const ui_event_t *e) { last = *e; }
 static void touch(lv_indev_t *i, lv_indev_data_t *d)
 {
@@ -52,7 +54,7 @@ int main(int argc, char **argv)
     lv_indev_t *i = lv_indev_create();
     lv_indev_set_type(i, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(i, touch);
-    ui_init(on_event);
+    ui_init(on_event, loudness);
 
     ui_target(40, 30, "Tap the middle of the yellow ring (1 of 3)\nScreen upside down? Press the BOOT button.");
     save("01_target");
@@ -117,6 +119,27 @@ int main(int argc, char **argv)
     ui_state(UI_SPEAKING);
     ui_toast("Volume 80%");
     save("10_speaking");
+    run(2600);  // the message goes away, and she finishes waving
+    static uint16_t smile[640 * 172];
+    memcpy(smile, frame, sizeof frame);
+    int moved = 0;
+    for (int n = 0; n < 40; n++) {
+        loud = n % 4 * 1500;
+        run(80);
+        for (int y = 58; y < 92 && !moved; y++) moved = memcmp(&frame[y * 640 + 546], &smile[y * 640 + 546], 34 * 2) != 0;
+    }
+    printf("mouth moves with her voice: %s\n", moved ? "ok" : "FAILED");
+    if (!moved) return 1;
+    save("11_mouth");
+    loud = 0;
+    touch_x = 490; touch_y = 100; run(60);  // her hand, well to the left of the Talk button
+    check("press Sheila to interrupt", UI_TALK_DOWN, 0);
+    ui_state(UI_LISTENING);
+    run(100);
+    save("12_interrupted");
+    touch_x = -1; run(60);
+    check("let go", UI_TALK_UP, 0);
+    ui_state(UI_SPEAKING);
     for (int n = 0; n < 3000; n++) { ui_chat_answer("long answer "); }  // must not overflow
     for (int n = 0; n < 30; n++) { ui_models(models, 5); run(30); ui_chat(&models[1], "Hi"); ui_chat_you("x"); run(30); }
     run(3000);

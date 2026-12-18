@@ -49,3 +49,5 @@ CONFIG_LV_USE_LODEPNG=y
 CONFIG_LV_TXT_BREAK_CHARS=" ,;-_)]}"
 CONFIG_LV_BUILD_EXAMPLES=n
 CONFIG_LV_BUILD_DEMOS=n
+# Starts faster, so a short press of PWR on battery is enough to switch on
+CONFIG_SPIRAM_MEMTEST=n
